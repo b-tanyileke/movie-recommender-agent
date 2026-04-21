@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pydantic
+llama-index
+llama-index-llms-ollama
+boto3
+requests
+python-dotenv
+arize-phoenix
+openinference-instrumentation-llama-index
+streamlit

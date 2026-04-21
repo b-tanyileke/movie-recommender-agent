@@ -1,0 +1,25 @@
+services:
+  api:
+    image: ${GHCR_IMAGE}
+    ports:
+      - "8000:8000"
+      - "6006:6006"
+    env_file:
+      - .env
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_DEFAULT_REGION=${AWS_REGION}
+    command: uvicorn src.api:app --host 0.0.0.0 --port 8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ui:
+    image: ${GHCR_IMAGE}
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    command: streamlit run src/ui.py --server.address=0.0.0.0
+    depends_on:
+      - api

@@ -1,0 +1,36 @@
+#version: '3.8'
+
+services:
+  # The Backend Service (FastAPI & Agent)
+  api:
+    build: .
+    ports:
+      - "8000:8000" # FastAPI
+      - "6006:6006" # Arize Phoenix
+    env_file:
+      - .env
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_DEFAULT_REGION=${AWS_REGION}
+    volumes:
+      - ./src:/app/src  # Maps local src folder to the container's src folder
+    # The command to start the backend
+    command: uvicorn src.api:app --host 0.0.0.0 --port 8000 --reload
+    # This allows Docker to talk to Ollama running on Windows host
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # The Frontend Service (Streamlit)
+  ui:
+    build: .
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    volumes:
+      - ./src:/app/src
+    # The command to start the frontend
+    command: streamlit run src/ui.py --server.address=0.0.0.0
+    depends_on:
+      - api # Ensure the API starts before the UI
