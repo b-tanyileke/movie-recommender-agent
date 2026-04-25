@@ -1,81 +1,122 @@
 # Movie Recommender Agent
 
-## Local development
+An AI movie concierge with a FastAPI backend, Streamlit UI, Ollama-powered recommendations, TMDB lookups, DynamoDB-backed user memory, and optional Arize Phoenix tracing.
 
-This repo already supports local live edits through Docker Compose:
+## What it does
+
+- Lets a user chat with a movie recommendation agent.
+- Uses TMDB to discover and search for movies.
+- Stores user preferences and chat history in DynamoDB.
+- Exposes a FastAPI backend for the chat API.
+- Provides a Streamlit interface for the UI.
+- Can emit traces to Arize Phoenix for observability.
+
+## Tech Stack
+
+- Python 3.11
+- FastAPI
+- Streamlit
+- LlamaIndex
+- Ollama
+- AWS DynamoDB
+- TMDB API
+- Arize Phoenix
+- Docker and Docker Compose
+
+## Project Layout
+
+- `src/api.py` - FastAPI app and `/chat` and `/health` endpoints
+- `src/ui.py` - Streamlit frontend
+- `src/agent.py` - Agent setup and tool wiring
+- `src/settings.py` - Environment-based configuration
+- `src/prompts.py` - System prompt and guardrails
+- `src/telemetry.py` - Phoenix tracing setup
+- `docker-compose.yml` - Local development stack with source mounts
+- `docker-compose.prod.yml` - Production compose file that pulls a built image
+
+## Prerequisites
+
+For local development you will need:
+
+- Docker Desktop, or Docker Engine plus Docker Compose
+- Access to an Ollama server
+- AWS credentials that can access DynamoDB
+- A TMDB API key
+
+If you run the app without Docker, you also need Python 3.11 and `pip`.
+
+## Configuration
+
+The app reads configuration from `.env` and environment variables. A typical `.env` file should include values like:
+
+- `OLLAMA_BASE_URL`
+- `API_URL`
+- `AWS_ACCESS_KEY_ID`
+- `AWS_SECRET_ACCESS_KEY`
+- `AWS_REGION`
+- `TMDB_API_KEY`
+
+See `src/settings.py` for the default values used when a variable is not set.
+
+## Run Locally with Docker
+
+This is the recommended way to work on the project.
+
+1. Make sure your `.env` file is present in the project root.
+2. Start the stack:
 
 ```bash
 docker compose up --build
 ```
 
-Because `src/` is bind-mounted into the container in `docker-compose.yml`, changes you make under `src/` show up without rebuilding the image.
+3. Open the UI at `http://localhost:8501`.
+4. The API will be available at `http://localhost:8000`.
 
-## GitHub-backed deployment
+The local compose file bind-mounts `src/` into the container, so changes you save in the source code are reflected without rebuilding the image every time.
 
-The standard pattern is:
+## Run Locally without Docker
 
-1. Push code to GitHub.
-2. GitHub Actions builds a Docker image.
-3. GitHub Container Registry stores the image.
-4. Your server pulls the new image and restarts the containers.
-
-The workflow in `.github/workflows/docker-image.yml` builds and pushes the image to GHCR on every push to `main`.
-
-### What you need to set up on GitHub
-
-1. Create a GitHub repository for this project.
-2. Push this code to the `main` branch.
-3. Make sure the repository can publish packages.
-
-### First push commands
-
-From this folder, run:
+If you want to run the Python app directly:
 
 ```bash
-git init
-git branch -M main
-git remote add origin https://github.com/<your-username>/movie-recommender-agent.git
-git add .
-git commit -m "Initial commit"
-git push -u origin main
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-If the repo already exists locally, skip `git init` and just add the remote, commit, and push.
-
-### Automatic deploy setup
-
-The repo includes `.github/workflows/deploy.yml`, which SSHes into your server after a successful image build and runs:
+Then start the backend and frontend in separate terminals:
 
 ```bash
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+uvicorn src.api:app --host 0.0.0.0 --port 8000 --reload
 ```
-
-You need to add these GitHub secrets for it to work:
-
-1. `DEPLOY_HOST`
-2. `DEPLOY_USER`
-3. `DEPLOY_SSH_KEY`
-4. `DEPLOY_PORT` if your SSH port is not 22
-5. `DEPLOY_PATH` pointing to the directory on the server that contains `docker-compose.prod.yml`
-
-### Production deployment commands
-
-Set `GHCR_IMAGE` to the image published by GitHub Actions, for example:
 
 ```bash
-$env:GHCR_IMAGE='ghcr.io/your-github-username/movie-recommender-agent:latest'
+streamlit run src/ui.py --server.address=0.0.0.0
 ```
 
-Then start the production stack with:
+## API Endpoints
 
-```bash
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d
+- `GET /health` - health check and basic runtime info
+- `POST /chat` - chat endpoint used by the Streamlit UI
+
+Example request body for `/chat`:
+
+```json
+{
+	"user_id": "guest",
+	"message": "Recommend a sci-fi movie"
+}
 ```
 
-After each new commit to `main`, run the same pull and restart commands on the server, or automate that step with a deploy hook, self-hosted runner, or watchtower-style updater.
+## Optional GitHub Deployment
 
-### Important difference from local development
+The repo also includes a GitHub Actions workflow for building a Docker image and pushing it to GitHub Container Registry, plus a separate production compose file for pulling that image on a server.
 
-The production setup does not auto-sync your working directory into the container. That is intentional. It keeps the deployed container tied to a specific built image, which is the normal production pattern.
+That flow is useful later if you want to deploy the app to an online server, but it is not required for local development.
+
+## Notes
+
+- The app uses DynamoDB for persistent user profile and chat history data.
+- The agent only updates preferences when the user explicitly states them.
+- Phoenix tracing is started automatically when the API or CLI entrypoint runs.
+- The production compose file does not mount local source code. It is meant for a built image, not live editing.
