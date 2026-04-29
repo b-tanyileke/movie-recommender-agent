@@ -9,7 +9,7 @@ load_dotenv()
 
 APP_NAME = os.getenv("APP_NAME", "AI Movie Concierge")
 
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL1", "gemma4:e4b")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL1", "gemma4:e2b")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_REQUEST_TIMEOUT = float(os.getenv("OLLAMA_REQUEST_TIMEOUT", "120"))
 
